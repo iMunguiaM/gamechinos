@@ -1,0 +1,1713 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lava Jump: Meltdown - ¡El Piso es Lava!</title>
+    <!-- Tailwind CSS para el diseño de interfaces modernas y responsivas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts para tipografías divertidas y llamativas de estilo arcade -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Quicksand', sans-serif;
+            background-color: #110502;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .arcade-font {
+            font-family: 'Fredoka One', cursive;
+        }
+        /* Animación de latido para botones y lava */
+        @keyframes pulse-slow {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.05); filter: brightness(1.2); }
+        }
+        .pulse-btn {
+            animation: pulse-slow 2s infinite ease-in-out;
+        }
+        /* Estilos para scrollbars en la tienda */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e0b07;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #ff5722;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-0 m-0">
+
+    <!-- CONTENEDOR PRINCIPAL DEL JUEGO -->
+    <div class="relative w-full max-w-md h-screen md:h-[850px] md:max-h-[95vh] md:rounded-3xl md:shadow-2xl overflow-hidden bg-[#180a08] flex flex-col border-4 border-[#3a130b]">
+        
+        <!-- PANTALLA DE INICIO (MENÚ) -->
+        <div id="screen-menu" class="absolute inset-0 z-10 flex flex-col justify-between p-6 text-center bg-gradient-to-b from-[#2e0f09] via-[#1a0805] to-[#401207] transition-all duration-300">
+            <!-- Encabezado / Logo -->
+            <div class="mt-12">
+                <div class="inline-block bg-orange-600 text-white border-4 border-yellow-400 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-widest mb-2 shadow-lg rotate-[-2deg]">
+                    ¡EL PISO ES LAVA!
+                </div>
+                <h1 class="arcade-font text-5xl md:text-6xl text-transparent bg-clip-text bg-gradient-to-b from-yellow-300 via-orange-500 to-red-600 drop-shadow-[0_4px_6px_rgba(0,0,0,0.6)] leading-none select-none tracking-wide">
+                    LAVA JUMP
+                </h1>
+                <p class="arcade-font text-xl text-yellow-300 tracking-wider mt-1 drop-shadow">MELTDOWN</p>
+            </div>
+
+            <!-- Previsualización del Personaje Actual -->
+            <div class="flex flex-col items-center my-4">
+                <div class="relative w-32 h-32 flex items-center justify-center bg-[#29110b] rounded-full border-4 border-orange-500/50 shadow-inner">
+                    <canvas id="menu-char-canvas" width="100" height="100" class="drop-shadow-lg"></canvas>
+                </div>
+                <p id="menu-char-name" class="arcade-font text-yellow-400 mt-2 text-lg">Copito (Original)</p>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-col gap-4 mb-8 px-4">
+                <button id="btn-play" class="pulse-btn arcade-font w-full py-4 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-2xl rounded-2xl border-b-8 border-orange-700 hover:brightness-110 active:border-b-2 active:translate-y-1 transition-all duration-75 shadow-lg shadow-orange-900/50">
+                    ¡JUGAR!
+                </button>
+                
+                <div class="grid grid-cols-2 gap-4">
+                    <button id="btn-shop" class="arcade-font py-3 bg-[#4a180f] hover:bg-[#5c2015] text-yellow-300 text-lg rounded-xl border-b-4 border-[#2b0c07] active:border-b-2 active:translate-y-1 transition-all duration-75 flex items-center justify-center gap-2">
+                        <span>✨ Tienda</span>
+                    </button>
+                    <button id="btn-howto" class="arcade-font py-3 bg-[#241a2f] hover:bg-[#31253f] text-purple-300 text-lg rounded-xl border-b-4 border-[#140e1b] active:border-b-2 active:translate-y-1 transition-all duration-75 flex items-center justify-center gap-2">
+                        <span>❓ Instrucciones</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Footer / Estadísticas Rápidas -->
+            <div class="bg-black/40 p-3 rounded-xl flex justify-around text-xs border border-white/5">
+                <div>
+                    <span class="block text-gray-400">RÉCORD</span>
+                    <span id="menu-highscore" class="arcade-font text-lg text-yellow-400">0 pisos</span>
+                </div>
+                <div class="w-px bg-white/10"></div>
+                <div>
+                    <span class="block text-gray-400">ESTRELLAS ✨</span>
+                    <span id="menu-stars" class="arcade-font text-lg text-yellow-400">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE JUEGO (CANVAS) -->
+        <div id="screen-game" class="absolute inset-0 z-0 hidden flex-col transition-all duration-300">
+            <!-- HUD Superior -->
+            <div class="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-20 pointer-events-none">
+                <!-- Puntaje y Récord -->
+                <div class="flex gap-2">
+                    <div class="bg-black/60 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-white flex flex-col items-center min-w-[70px]">
+                        <span class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">PISO</span>
+                        <span id="game-score" class="arcade-font text-2xl text-yellow-400">0</span>
+                    </div>
+                    <div class="bg-black/60 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-white flex flex-col items-center">
+                        <span class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">RÉCORD</span>
+                        <span id="game-highscore" class="arcade-font text-sm text-gray-300">0</span>
+                    </div>
+                </div>
+
+                <!-- Estrellas y Botón Pausa -->
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <div class="bg-black/60 backdrop-blur-md px-3 py-2 rounded-xl border border-white/10 text-yellow-400 flex items-center gap-2">
+                        <span class="text-xl">⭐</span>
+                        <span id="game-stars" class="arcade-font text-lg">0</span>
+                    </div>
+                    <button id="btn-pause" class="w-10 h-10 bg-black/60 backdrop-blur-md hover:bg-black/80 text-white rounded-xl flex items-center justify-center border border-white/10 text-lg font-bold">
+                        ⏸️
+                    </button>
+                </div>
+            </div>
+
+            <!-- El Canvas de Renderizado del Juego -->
+            <canvas id="game-canvas" class="w-full h-full block bg-gradient-to-b from-[#120402] via-[#240a06] to-[#0a0201]"></canvas>
+
+            <!-- MANDOS DE CONTROL TÁCTILES EN PANTALLA (Para dispositivos móviles/táctiles) -->
+            <div id="mobile-controls" class="absolute bottom-6 left-0 right-0 px-4 flex justify-between items-center z-20 md:hidden pointer-events-none">
+                <!-- Dirección (Izquierda y Derecha) -->
+                <div class="flex gap-3 pointer-events-auto">
+                    <button id="btn-left" class="w-16 h-16 bg-black/70 active:bg-orange-500 text-white text-3xl font-bold rounded-2xl border-2 border-orange-500 flex items-center justify-center shadow-lg select-none">
+                        ◀️
+                    </button>
+                    <button id="btn-right" class="w-16 h-16 bg-black/70 active:bg-orange-500 text-white text-3xl font-bold rounded-2xl border-2 border-orange-500 flex items-center justify-center shadow-lg select-none">
+                        ▶️
+                    </button>
+                </div>
+                <!-- Saltar -->
+                <div class="pointer-events-auto">
+                    <button id="btn-jump" class="w-24 h-16 bg-orange-600 active:bg-orange-500 text-white text-sm font-bold rounded-2xl border-2 border-yellow-500 shadow-lg flex flex-col items-center justify-center select-none">
+                        <span class="text-2xl">🚀</span>
+                        <span class="arcade-font text-[9px] tracking-wider">SALTAR</span>
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Indicador visual de alerta de lava muy cerca -->
+            <div id="lava-warning" class="absolute inset-0 border-4 border-red-600 pointer-events-none opacity-0 transition-opacity duration-150 animate-pulse z-10">
+                <div class="absolute bottom-24 left-0 right-0 text-center">
+                    <span class="arcade-font text-red-500 text-sm bg-black/80 px-4 py-2 rounded-full border border-red-600 shadow-md">
+                        ⚠️ ¡LA LAVA ESTÁ SUBIENDO! ⚠️
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE JUEGO TERMINADO -->
+        <div id="screen-gameover" class="absolute inset-0 z-10 hidden flex flex-col justify-between p-6 text-center bg-black/95 backdrop-blur-md transition-all duration-300">
+            <div class="mt-12">
+                <div class="inline-block bg-red-600 text-white px-4 py-1 rounded-full text-xs font-bold uppercase tracking-wider mb-2 animate-bounce">
+                    💥 ¡TE DERRRETISTE! 💥
+                </div>
+                <h2 class="arcade-font text-4xl text-transparent bg-clip-text bg-gradient-to-b from-red-400 to-orange-600 drop-shadow">
+                    FIN DEL JUEGO
+                </h2>
+                <p id="gameover-motivational" class="text-sm text-orange-200/80 mt-1 max-w-xs mx-auto">¡Estuviste muy cerca! El piso volcánico era demasiado inestable.</p>
+            </div>
+
+            <!-- Panel de Resultados -->
+            <div class="my-6 bg-[#1a0c0a] border-2 border-orange-900/50 p-5 rounded-2xl max-w-sm mx-auto w-full shadow-inner">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-black/40 p-3 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase">Puntaje</span>
+                        <span id="gameover-score" class="arcade-font text-3xl text-yellow-400">0</span>
+                        <span class="text-[10px] text-gray-400 block mt-1">pisos escalados</span>
+                    </div>
+                    <div class="bg-black/40 p-3 rounded-xl">
+                        <span class="text-xs text-gray-400 block uppercase">Mejor Marca</span>
+                        <span id="gameover-highscore" class="arcade-font text-3xl text-green-400">0</span>
+                        <span id="gameover-new-record" class="hidden text-[10px] text-yellow-400 font-bold block mt-1 animate-pulse">⭐ ¡NUEVO RÉCORD!</span>
+                    </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-orange-900/30 flex justify-around items-center">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-xl">✨</span>
+                        <span id="gameover-stars-gained" class="arcade-font text-lg text-yellow-400">+0</span>
+                        <span class="text-xs text-gray-400">estrellas hoy</span>
+                    </div>
+                    <div class="w-px h-6 bg-orange-900/30"></div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-lg text-gray-400">Total:</span>
+                        <span id="gameover-stars-total" class="arcade-font text-lg text-yellow-400">0</span>
+                        <span class="text-lg">⭐</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botones de Acción -->
+            <div class="flex flex-col gap-3 mb-6 px-4">
+                <button id="btn-restart" class="pulse-btn arcade-font w-full py-4 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-2xl rounded-2xl border-b-6 border-orange-700 hover:brightness-110 active:border-b-2 active:translate-y-1 transition-all">
+                    INTENTAR DE NUEVO 🔁
+                </button>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="btn-go-shop" class="arcade-font py-3 bg-[#4a180f] hover:bg-[#5c2015] text-yellow-300 rounded-xl border-b-4 border-[#2c0d08] flex items-center justify-center gap-1">
+                        🛒 Tienda Skins
+                    </button>
+                    <button id="btn-go-menu" class="arcade-font py-3 bg-zinc-800 hover:bg-zinc-700 text-white rounded-xl border-b-4 border-zinc-950 flex items-center justify-center gap-1">
+                        🏠 Menú Principal
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE TIENDA DE SKINS -->
+        <div id="screen-shop" class="absolute inset-0 z-20 hidden flex flex-col justify-between p-6 bg-gradient-to-b from-[#170a1a] via-[#0b030e] to-[#1d0d21] text-white transition-all duration-300">
+            <!-- Encabezado de la tienda -->
+            <div class="flex justify-between items-center mt-4">
+                <h2 class="arcade-font text-3xl text-purple-300 drop-shadow">TIENDA CUTE</h2>
+                <div class="bg-purple-950/80 px-3 py-1.5 rounded-xl border border-purple-500 flex items-center gap-2">
+                    <span class="text-lg">⭐</span>
+                    <span id="shop-stars-count" class="arcade-font text-yellow-400 text-lg">0</span>
+                </div>
+            </div>
+
+            <p class="text-xs text-purple-300/80 text-center mt-2">¡Consigue estrellas saltando y desbloquea adorables avatares para tu cubo!</p>
+
+            <!-- Lista de Skins -->
+            <div id="shop-skins-list" class="flex-1 my-4 overflow-y-auto pr-1 flex flex-col gap-3">
+                <!-- Las cartas de skins se inyectarán de forma dinámica mediante JavaScript -->
+            </div>
+
+            <!-- Botón de Salida -->
+            <div class="mt-2 mb-4">
+                <button id="btn-shop-close" class="arcade-font w-full py-3 bg-purple-900 hover:bg-purple-800 text-white rounded-xl border-b-4 border-purple-950 active:border-b-2 active:translate-y-1 transition-all">
+                    VOLVER AL MENÚ
+                </button>
+            </div>
+        </div>
+
+        <!-- PANTALLA DE INSTRUCCIONES / CÓMO JUGAR -->
+        <div id="screen-howto" class="absolute inset-0 z-20 hidden flex flex-col justify-between p-6 bg-gradient-to-b from-[#101929] via-[#050b14] to-[#121f35] text-white transition-all duration-300">
+            <div class="mt-6 text-center">
+                <span class="text-2xl">❓</span>
+                <h2 class="arcade-font text-3xl text-blue-300 mt-2">¿Cómo Jugar?</h2>
+            </div>
+
+            <!-- Contenido Instructivo -->
+            <div class="flex-1 flex flex-col justify-center gap-5 my-4 px-2">
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 bg-orange-600 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 border-2 border-yellow-500">🔥</div>
+                    <div>
+                        <h4 class="font-bold text-yellow-300 text-sm">EL ESCAPE</h4>
+                        <p class="text-xs text-gray-300 leading-relaxed">La lava sube constantemente desde el fondo. Si te alcanza, te derretirás. ¡Debes subir a toda prisa!</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 border-2 border-cyan-400">🏃‍♂️</div>
+                    <div>
+                        <h4 class="font-bold text-cyan-300 text-sm">MOVER AL PERSONAJE</h4>
+                        <p class="text-xs text-gray-300 leading-relaxed">Usa las **Flechas Izquierda / Derecha** (o **A** / **D**) en PC. En móvil, usa los botones virtuales de flecha en pantalla.</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 border-2 border-green-400">🚀</div>
+                    <div>
+                        <h4 class="font-bold text-green-300 text-sm">EL SALTO</h4>
+                        <p class="text-xs text-gray-300 leading-relaxed">Presiona **ESPACIO** en tu teclado o el botón **SALTAR** en pantalla para subir. ¡Asegúrate de caer sobre la plataforma de arriba!</p>
+                    </div>
+                </div>
+
+                <div class="flex items-start gap-4">
+                    <div class="w-12 h-12 bg-red-600 rounded-xl flex items-center justify-center text-2xl flex-shrink-0 border-2 border-red-400">⏳</div>
+                    <div>
+                        <h4 class="font-bold text-red-300 text-sm">PISO INESTABLE</h4>
+                        <p class="text-xs text-gray-300 leading-relaxed">¡Las plataformas se derriten! Al aterrizar en una, parpadeará en rojo y se romperá en 1.5 segundos. ¡Muévete rápido!</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Botón de Salida -->
+            <button id="btn-howto-close" class="arcade-font w-full py-3 bg-blue-900 hover:bg-blue-800 text-white rounded-xl border-b-4 border-blue-950 active:border-b-2 active:translate-y-1 transition-all mb-4">
+                ¡ENTENDIDO! 👍
+            </button>
+        </div>
+
+        <!-- POPUP MENÚ DE PAUSA -->
+        <div id="popup-pause" class="absolute inset-0 z-30 hidden bg-black/80 flex flex-col justify-center items-center p-6 text-center">
+            <div class="bg-[#240c06] border-4 border-yellow-500 p-8 rounded-3xl max-w-xs w-full shadow-2xl">
+                <h3 class="arcade-font text-3xl text-yellow-400 mb-6">JUEGO EN PAUSA</h3>
+                <div class="flex flex-col gap-4">
+                    <button id="btn-resume" class="arcade-font py-3 bg-gradient-to-r from-yellow-400 to-orange-500 text-white text-lg rounded-xl border-b-4 border-orange-700 active:border-b-2 active:translate-y-0.5 transition-all">
+                        REANUDAR JUEGO ▶️
+                    </button>
+                    <button id="btn-pause-menu" class="arcade-font py-3 bg-zinc-800 hover:bg-zinc-700 text-white text-lg rounded-xl border-b-4 border-zinc-950 active:border-b-2 active:translate-y-0.5 transition-all">
+                        IR AL MENÚ PRINCIPAL 🏠
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- AUDIO SINTETIZADOR DE EFECTOS DE SONIDO RETRO -->
+    <script>
+        // Inicialización segura del contexto de Audio para evitar bloqueos del navegador
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // Sintetizador de audio retro usando osciladores nativos de Web Audio API
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!audioCtx) return;
+
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                const now = audioCtx.currentTime;
+
+                if (type === 'jump') {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(160, now);
+                    osc.frequency.exponentialRampToValueAtTime(650, now + 0.15);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.15);
+                    osc.start(now);
+                    osc.stop(now + 0.15);
+                } 
+                else if (type === 'land') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(110, now);
+                    osc.frequency.linearRampToValueAtTime(50, now + 0.08);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.08);
+                    osc.start(now);
+                    osc.stop(now + 0.08);
+                } 
+                else if (type === 'star') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, now); // Nota Do5
+                    osc.frequency.setValueAtTime(659.25, now + 0.08); // Nota Mi5
+                    osc.frequency.setValueAtTime(783.99, now + 0.16); // Nota Sol5
+                    osc.frequency.setValueAtTime(1046.50, now + 0.24); // Nota Do6
+                    gain.gain.setValueAtTime(0.18, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } 
+                else if (type === 'melt_warning') {
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(880, now);
+                    gain.gain.setValueAtTime(0.08, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.07);
+                    osc.start(now);
+                    osc.stop(now + 0.07);
+                } 
+                else if (type === 'break') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(140, now);
+                    osc.frequency.linearRampToValueAtTime(20, now + 0.35);
+                    gain.gain.setValueAtTime(0.35, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.35);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                } 
+                else if (type === 'gameover') {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(320, now);
+                    osc.frequency.exponentialRampToValueAtTime(45, now + 0.6);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.linearRampToValueAtTime(0.01, now + 0.6);
+                    osc.start(now);
+                    osc.stop(now + 0.6);
+                }
+            } catch (e) {
+                // Silenciar errores de audio en navegadores que restringen el Web Audio API
+                console.log("Audio temporalmente deshabilitado: ", e);
+            }
+        }
+    </script>
+
+    <!-- CORE DEL MOTOR DE JUEGO (GAME ENGINE) -->
+    <script>
+        // VARIABLES GLOBALES DE CONFIGURACIÓN Y ESTADO
+        let highscore = parseInt(localStorage.getItem('lavajump_highscore') || '0');
+        let totalStars = parseInt(localStorage.getItem('lavajump_stars') || '0');
+        let currentSkinId = localStorage.getItem('lavajump_currentskin') || 'copito';
+        let unlockedSkins = JSON.parse(localStorage.getItem('lavajump_unlocked') || '["copito"]');
+
+        const SKINS_DATA = {
+            'copito': { name: 'Copito', cost: 0, color: '#ffffff', detailColor: '#ffb3ba', ears: false, horns: false, dino: false, robo: false },
+            'fresi': { name: 'Fresi-Blandi', cost: 15, color: '#ff4d6d', detailColor: '#ff85a1', ears: true, earColor: '#c9184a', horns: false, dino: false, robo: false },
+            'robo': { name: 'Robo-Bot', cost: 30, color: '#00b4d8', detailColor: '#90e0ef', ears: false, horns: false, dino: false, robo: true },
+            'dino': { name: 'Dino-Saurio', cost: 50, color: '#52b788', detailColor: '#74c69d', ears: false, horns: false, dino: true, robo: false },
+            'michi': { name: 'Michi-Cubo', cost: 75, color: '#b5e2fa', detailColor: '#edafb8', ears: true, earColor: '#90b0c5', horns: false, dino: false, robo: false }
+        };
+
+        const canvas = document.getElementById('game-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // Dimensiones virtuales estables para la lógica del canvas de juego (Aspecto 9:16 ideal)
+        const V_WIDTH = 450;
+        const V_HEIGHT = 800;
+
+        let scale = 1; // Factor de escalado dinámico responsivo
+
+        // Registro de teclas presionadas
+        const keys = {
+            left: false,
+            right: false
+        };
+
+        // Buffers para mejorar la jugabilidad y la entrada de comandos del usuario
+        let jumpBufferCounter = 0; // Para el buffer de salto anticipado
+
+        // Variables de estado del bucle de juego
+        let gameLoopId = null;
+        let gameState = 'menu'; // menu, playing, paused, gameover
+        let score = 0;
+        let starsCollectedInRun = 0;
+        let shakeTime = 0;
+        let shakeIntensity = 0;
+        let lastTime = 0;
+
+        // Entidades del juego
+        let player;
+        let platforms = [];
+        let particles = [];
+        let stars = [];
+        let lava;
+
+        // PARÁMETROS DE JUEGO OPTIMIZADOS (Física divertida e ideal para niños)
+        const BASE_LAVA_SPEED = 0.52; // Lava ligeramente más comprensiva al inicio
+        let currentLavaSpeed = BASE_LAVA_SPEED;
+        const GRAVITY = 0.52; // Reducido de 0.65 para saltos mucho más flotantes y controlables
+        const LAUNCH_FORCE = -15.5; // Ajustado para un impulso vertical excelente
+
+        // DEFINICIÓN DE ENTIDADES
+        class Player {
+            constructor() {
+                this.width = 38;
+                this.height = 38;
+                this.x = V_WIDTH / 2 - this.width / 2;
+                this.y = V_HEIGHT - 120;
+                this.vx = 0;
+                this.vy = 0;
+                this.targetY = this.y; // Para control suave de la cámara
+                this.isJumping = false;
+                this.squishX = 1;
+                this.squishY = 1;
+                this.faceExpression = 'happy'; // happy, jumping, falling, dizzy
+                this.currentPlatform = null; // Plataforma sobre la que está parado
+                this.coyoteCounter = 0; // Tolerancia extra para saltar en el aire tras salir de una plataforma
+            }
+
+            jump() {
+                // Permitir saltar si está firme o si tiene "Coyote Time" remanente
+                if (!this.isJumping || this.coyoteCounter > 0) {
+                    this.vy = LAUNCH_FORCE;
+                    this.isJumping = true;
+                    this.currentPlatform = null;
+                    this.coyoteCounter = 0; // Consumir inmediatamente
+                    this.squishX = 0.7;
+                    this.squishY = 1.4;
+                    this.faceExpression = 'jumping';
+                    playSound('jump');
+                    createSparks(this.x + this.width / 2, this.y + this.height, '#ff9f1c', 12);
+                }
+            }
+
+            update() {
+                // Recuperación gradual del aplastamiento del personaje (squish)
+                this.squishX += (1 - this.squishX) * 0.15;
+                this.squishY += (1 - this.squishY) * 0.15;
+
+                // MOVIMIENTO HORIZONTAL DINÁMICO (Aceleración responsiva aire/tierra)
+                const horizontalSpeed = 5.8; // Aumentado ligeramente para mayor alcance lateral
+                if (keys.left) {
+                    this.vx = -horizontalSpeed;
+                    this.squishX = 0.85; // Aplastamiento lateral al correr
+                } else if (keys.right) {
+                    this.vx = horizontalSpeed;
+                    this.squishX = 0.85;
+                } else {
+                    // Desaceleración rápida
+                    this.vx *= 0.65;
+                    if (Math.abs(this.vx) < 0.1) this.vx = 0;
+                }
+
+                // Aplicar movimiento horizontal
+                this.x += this.vx;
+
+                // Limitar movimiento dentro de las paredes laterales de la caverna volcánica
+                if (this.x < 15) {
+                    this.x = 15;
+                    this.vx = 0;
+                } else if (this.x + this.width > V_WIDTH - 15) {
+                    this.x = V_WIDTH - 15 - this.width;
+                    this.vx = 0;
+                }
+
+                // MANEJO DE COYOTE TIME (Tolerancia aérea al caer)
+                if (this.currentPlatform) {
+                    this.coyoteCounter = 8; // 8 fotogramas de gracia para saltar voluntariamente
+                } else {
+                    this.coyoteCounter--;
+                }
+
+                // MOVIMIENTO VERTICAL
+                if (this.isJumping) {
+                    this.vy += GRAVITY;
+                    this.y += this.vy;
+
+                    if (this.vy > 1.5) {
+                        this.faceExpression = 'falling';
+                    }
+
+                    // Evitar salirse de la pantalla verticalmente por arriba
+                    if (this.y < 50) {
+                        this.y = 50;
+                        this.vy = 0;
+                    }
+                } else if (this.currentPlatform) {
+                    // Si está en una plataforma, se mueve en base a la velocidad de la misma
+                    this.x += this.currentPlatform.speed * this.currentPlatform.direction;
+                    this.y = this.currentPlatform.y - this.height;
+                    
+                    // Si el jugador camina voluntariamente fuera del borde lateral de la plataforma, cae
+                    if (this.x + this.width - 6 < this.currentPlatform.x || this.x + 6 > this.currentPlatform.x + this.currentPlatform.width) {
+                        this.isJumping = true;
+                        this.currentPlatform = null;
+                        this.vy = 1; // Comienza a caer suavemente
+                    }
+                }
+            }
+
+            draw(context, renderX = this.x, renderY = this.y) {
+                context.save();
+                
+                // Mover el punto de origen al centro inferior del jugador para aplicar el aplastamiento de forma natural
+                context.translate(renderX + this.width / 2, renderY + this.height);
+                context.scale(this.squishX, this.squishY);
+
+                const skin = SKINS_DATA[currentSkinId] || SKINS_DATA['copito'];
+
+                // DIBUJAR DETALLES ADICIONALES DE SKINS (Ears, Dino Spikes, Robo details)
+                if (skin.ears) {
+                    context.fillStyle = skin.earColor || skin.detailColor;
+                    // Oreja Izquierda
+                    context.beginPath();
+                    context.moveTo(-this.width/2 + 2, -this.height);
+                    context.lineTo(-this.width/2 - 4, -this.height - 10);
+                    context.lineTo(-this.width/2 + 10, -this.height);
+                    context.closePath();
+                    context.fill();
+
+                    // Oreja Derecha
+                    context.beginPath();
+                    context.moveTo(this.width/2 - 2, -this.height);
+                    context.lineTo(this.width/2 + 4, -this.height - 10);
+                    context.lineTo(this.width/2 - 10, -this.height);
+                    context.closePath();
+                    context.fill();
+                    
+                    // Interior orejas rosadito
+                    context.fillStyle = '#ffccd5';
+                    context.beginPath();
+                    context.moveTo(-this.width/2 + 4, -this.height);
+                    context.lineTo(-this.width/2 - 1, -this.height - 6);
+                    context.lineTo(-this.width/2 + 9, -this.height);
+                    context.closePath();
+                    context.fill();
+
+                    context.beginPath();
+                    context.moveTo(this.width/2 - 4, -this.height);
+                    context.lineTo(this.width/2 + 1, -this.height - 6);
+                    context.lineTo(this.width/2 - 9, -this.height);
+                    context.closePath();
+                    context.fill();
+                }
+
+                if (skin.dino) {
+                    // Cresta trasera
+                    context.fillStyle = '#f9c74f';
+                    for (let i = 0; i < 3; i++) {
+                        let py = -this.height + 6 + (i * 10);
+                        context.beginPath();
+                        context.moveTo(-this.width/2, py);
+                        context.lineTo(-this.width/2 - 6, py + 5);
+                        context.lineTo(-this.width/2, py + 10);
+                        context.closePath();
+                        context.fill();
+                    }
+                }
+
+                // CUERPO PRINCIPAL DEL PERSONAJE
+                context.fillStyle = skin.color;
+                context.strokeStyle = '#2b0c07';
+                context.lineWidth = 3.5;
+                
+                // Dibujar cuadrado redondeado para look "cute"
+                const radius = 10;
+                context.beginPath();
+                context.roundRect(-this.width/2, -this.height, this.width, this.height, radius);
+                context.fill();
+                context.stroke();
+
+                // DETALLE DEL ROBO-VISOR
+                if (skin.robo) {
+                    context.fillStyle = '#1e0c38';
+                    context.beginPath();
+                    context.roundRect(-this.width/2 + 4, -this.height + 8, this.width - 8, 14, 5);
+                    context.fill();
+                    
+                    // Visor brillante de neón
+                    context.fillStyle = '#39ff14';
+                    context.beginPath();
+                    context.roundRect(-this.width/2 + 8, -this.height + 12, this.width - 16, 6, 2);
+                    context.fill();
+
+                    // Pequeña Antena
+                    context.strokeStyle = skin.color;
+                    context.lineWidth = 3;
+                    context.beginPath();
+                    context.moveTo(0, -this.height);
+                    context.lineTo(0, -this.height - 8);
+                    context.stroke();
+                    context.fillStyle = '#ff007f';
+                    context.beginPath();
+                    context.arc(0, -this.height - 10, 4, 0, Math.PI * 2);
+                    context.fill();
+                } else {
+                    // CARAS Y EXPRESIONES NATURALES (Para skins no robóticos)
+                    // Mejillas tiernas (Blush)
+                    context.fillStyle = skin.detailColor;
+                    context.beginPath();
+                    context.arc(-this.width/3, -this.height/3, 5, 0, Math.PI * 2); // Izquierda
+                    context.arc(this.width/3, -this.height/3, 5, 0, Math.PI * 2); // Derecha
+                    context.fill();
+
+                    // Ojos según el estado
+                    context.fillStyle = '#110502';
+                    if (this.faceExpression === 'happy' || this.faceExpression === 'jumping') {
+                        // Ojos felices (^ ^)
+                        context.strokeStyle = '#110502';
+                        context.lineWidth = 3.5;
+                        context.lineCap = 'round';
+                        
+                        context.beginPath();
+                        context.arc(-10, -this.height/2, 4, Math.PI, 0, false);
+                        context.stroke();
+
+                        context.beginPath();
+                        context.arc(10, -this.height/2, 4, Math.PI, 0, false);
+                        context.stroke();
+                    } else if (this.faceExpression === 'falling') {
+                        // Ojos preocupados o asustados (o o)
+                        context.beginPath();
+                        context.arc(-9, -this.height/2, 3.5, 0, Math.PI * 2);
+                        context.arc(9, -this.height/2, 3.5, 0, Math.PI * 2);
+                        context.fill();
+                        
+                        // Cejitas preocupadas
+                        context.strokeStyle = '#110502';
+                        context.lineWidth = 2;
+                        context.beginPath();
+                        context.moveTo(-13, -this.height/2 - 6);
+                        context.lineTo(-7, -this.height/2 - 4);
+                        context.moveTo(13, -this.height/2 - 6);
+                        context.lineTo(7, -this.height/2 - 4);
+                        context.stroke();
+                    } else if (this.faceExpression === 'dizzy') {
+                        // Ojos x x al morir
+                        context.strokeStyle = '#110502';
+                        context.lineWidth = 3;
+                        
+                        // Ojo Izquierdo X
+                        context.beginPath();
+                        context.moveTo(-12, -this.height/2 - 3); context.lineTo(-6, -this.height/2 + 3);
+                        context.moveTo(-6, -this.height/2 - 3); context.lineTo(-12, -this.height/2 + 3);
+                        // Ojo Derecho X
+                        context.moveTo(6, -this.height/2 - 3); context.lineTo(12, -this.height/2 + 3);
+                        context.moveTo(12, -this.height/2 - 3); context.lineTo(6, -this.height/2 + 3);
+                        context.stroke();
+                    }
+
+                    // Boca super dulce / pequeña
+                    context.strokeStyle = '#110502';
+                    context.lineWidth = 2.5;
+                    context.lineCap = 'round';
+                    context.beginPath();
+                    if (this.faceExpression === 'jumping') {
+                        // Boca de sorpresa pequeña
+                        context.arc(0, -this.height/4, 2.5, 0, Math.PI * 2);
+                        context.fillStyle = '#ff7b00';
+                        context.fill();
+                    } else if (this.faceExpression === 'falling') {
+                        // Boca preocupada curvada
+                        context.arc(0, -this.height/4 + 2, 4, Math.PI, 0, true);
+                    } else if (this.faceExpression === 'dizzy') {
+                        // Línea ondulada
+                        context.moveTo(-4, -this.height/4);
+                        context.lineTo(4, -this.height/4);
+                    } else {
+                        // Pequeña boquita en "w" o sonrisa
+                        context.arc(-2, -this.height/4, 2.5, 0, Math.PI, false);
+                        context.moveTo(0, -this.height/4);
+                        context.arc(2, -this.height/4, 2.5, 0, Math.PI, false);
+                    }
+                    context.stroke();
+                }
+
+                context.restore();
+            }
+        }
+
+        class Platform {
+            constructor(y, isStatic = false, customWidth = null) {
+                this.y = y;
+                this.height = 22;
+                this.width = customWidth || Math.max(90, 160 - Math.min(score * 2.5, 65)); // Se reduce gradualmente con la altura
+                this.x = isStatic ? (V_WIDTH / 2 - this.width / 2) : Math.random() * (V_WIDTH - this.width - 30) + 15;
+                
+                // Configuración de movimiento
+                this.isStatic = isStatic;
+                this.speed = isStatic ? 0 : Math.min(1.2 + (score * 0.08), 3.8); // Incremento sutil de dificultad
+                this.direction = Math.random() < 0.5 ? -1 : 1;
+
+                // Propiedades de fundido / derretimiento
+                this.hasPlayerLanded = false;
+                this.meltTimer = 90; // Duración total para fundirse (1.5 segundos a 60fps)
+                this.meltProgress = 0;
+                this.isDestroyed = false;
+                this.blinkCounter = 0;
+            }
+
+            update() {
+                // Desplazamiento lateral de las plataformas
+                if (!this.isStatic && !this.hasPlayerLanded) {
+                    this.x += this.speed * this.direction;
+
+                    // Rebotar en los extremos de la caverna virtual
+                    if (this.x <= 15) {
+                        this.x = 15;
+                        this.direction = 1;
+                    } else if (this.x + this.width >= V_WIDTH - 15) {
+                        this.x = V_WIDTH - 15 - this.width;
+                        this.direction = -1;
+                    }
+                }
+
+                // Controlar el temporizador del derretimiento si ya fue pisada
+                if (this.hasPlayerLanded && !this.isStatic) {
+                    this.meltTimer--;
+                    this.meltProgress = (90 - this.meltTimer) / 90;
+                    this.blinkCounter++;
+
+                    // Emitir sonido de advertencia rítmico antes de fundirse
+                    if (this.meltTimer <= 45 && this.meltTimer > 0) {
+                        let blinkFreq = this.meltTimer > 20 ? 10 : 5;
+                        if (this.blinkCounter % blinkFreq === 0) {
+                            playSound('melt_warning');
+                            // Pequeña ráfaga de chispitas rojas previas
+                            createSparks(this.x + Math.random() * this.width, this.y, '#ff4500', 1);
+                        }
+                    }
+
+                    if (this.meltTimer <= 0) {
+                        this.isDestroyed = true;
+                        playSound('break');
+                        triggerScreenShake(8, 15);
+                        // Ráfaga de colapso de roca derretida
+                        createSparks(this.x + this.width / 2, this.y + this.height / 2, '#d03c1b', 20);
+                        createSparks(this.x + this.width / 2, this.y + this.height / 2, '#7a220e', 15);
+                    }
+                }
+            }
+
+            draw(context, cameraY) {
+                const renderY = this.y - cameraY;
+                if (renderY < -100 || renderY > V_HEIGHT + 100) return; // Optimización de renderizado
+
+                context.save();
+                
+                // Coloración de la roca volcánica según progreso de fundido
+                let baseColor = '#4a2511';
+                let edgeColor = '#d03c1b';
+                let warnOverlay = false;
+
+                if (this.isStatic) {
+                    baseColor = '#1d3557';
+                    edgeColor = '#457b9d';
+                } else if (this.hasPlayerLanded) {
+                    // Advertencia de fundición con parpadeo rojo neón
+                    const isBlinking = this.meltTimer <= 45 ? Math.floor(this.blinkCounter / (this.meltTimer > 20 ? 8 : 4)) % 2 === 0 : false;
+                    
+                    if (isBlinking) {
+                        baseColor = '#d62828';
+                        edgeColor = '#ffb703';
+                        warnOverlay = true;
+                    } else {
+                        // Mezclar gradualmente a rojo de fuego según el progreso
+                        baseColor = interpolateColor('#5c2016', '#ff4d00', this.meltProgress);
+                        edgeColor = interpolateColor('#b23a22', '#ffea00', this.meltProgress);
+                    }
+                }
+
+                // Sombra de brillo neón de lava en plataformas a punto de colapsar
+                if (warnOverlay || (this.hasPlayerLanded && this.meltProgress > 0.5)) {
+                    context.shadowColor = '#ff5722';
+                    context.shadowBlur = 15;
+                }
+
+                // DIBUJAR ROCA CON EXTREMOS REDONDEADOS (Efecto piedra volcánica pulida)
+                context.fillStyle = baseColor;
+                context.strokeStyle = edgeColor;
+                context.lineWidth = 4;
+                context.beginPath();
+                context.roundRect(this.x, renderY, this.width, this.height, 8);
+                context.fill();
+                context.stroke();
+
+                // Detalles estéticos de grietas internas de la piedra volcánica
+                context.shadowBlur = 0; 
+                context.strokeStyle = this.hasPlayerLanded ? '#ff9f1c' : '#33170a';
+                context.lineWidth = 2;
+                context.beginPath();
+                // Grieta 1
+                context.moveTo(this.x + 15, renderY + 8);
+                context.lineTo(this.x + 35, renderY + 14);
+                // Grieta 2
+                context.moveTo(this.x + this.width - 25, renderY + 6);
+                context.lineTo(this.x + this.width - 15, renderY + 16);
+                context.stroke();
+
+                context.restore();
+            }
+        }
+
+        class Star {
+            constructor(y, platformX, platformWidth) {
+                this.width = 18;
+                this.height = 18;
+                // Ubicación centrada arriba de la plataforma designada
+                this.x = platformX + (platformWidth / 2) - this.width / 2;
+                this.y = y - 45; // Justo flotando sobre la plataforma
+                this.baseY = this.y;
+                this.bobOffset = Math.random() * Math.PI * 2; // Para flotación sinusoidal suave
+                this.isCollected = false;
+                this.pulseTimer = 0;
+            }
+
+            update() {
+                // Flotación arriba/abajo tipo arcade para llamar la atención del niño
+                this.pulseTimer += 0.05;
+                this.y = this.baseY + Math.sin(this.pulseTimer + this.bobOffset) * 6;
+            }
+
+            draw(context, cameraY) {
+                if (this.isCollected) return;
+                const renderY = this.y - cameraY;
+                if (renderY < -100 || renderY > V_HEIGHT + 100) return;
+
+                context.save();
+                context.translate(this.x + this.width / 2, renderY + this.height / 2);
+                
+                // Rotación suave continua
+                context.rotate(this.pulseTimer * 0.8);
+
+                // Dibujar una estrella perfecta de 5 puntas usando vectores directos
+                context.fillStyle = '#ffea00';
+                context.strokeStyle = '#e65c00';
+                context.lineWidth = 2;
+                context.shadowColor = '#ffea00';
+                context.shadowBlur = 8;
+
+                context.beginPath();
+                let spikes = 5;
+                let outerRadius = 11;
+                let innerRadius = 5;
+                let rot = Math.PI / 2 * 3;
+                let x = 0;
+                let y = 0;
+                let step = Math.PI / spikes;
+
+                context.moveTo(0, -outerRadius);
+                for (let i = 0; i < spikes; i++) {
+                    x = Math.cos(rot) * outerRadius;
+                    y = Math.sin(rot) * outerRadius;
+                    context.lineTo(x, y);
+                    rot += step;
+
+                    x = Math.cos(rot) * innerRadius;
+                    y = Math.sin(rot) * innerRadius;
+                    context.lineTo(x, y);
+                    rot += step;
+                }
+                context.lineTo(0, -outerRadius);
+                context.closePath();
+                context.fill();
+                context.stroke();
+
+                context.restore();
+            }
+        }
+
+        class Lava {
+            constructor() {
+                this.y = V_HEIGHT; // Empieza justo debajo de la pantalla
+                this.waveOffset = 0;
+                this.bubbleTimer = 0;
+                this.bubbles = [];
+            }
+
+            update() {
+                // Ascenso gradual de la lava
+                this.y -= currentLavaSpeed;
+
+                // Ondulaciones estéticas
+                this.waveOffset += 0.04;
+
+                // Generar burbujas divertidas de lava de forma aleatoria
+                this.bubbleTimer++;
+                if (this.bubbleTimer % 20 === 0 && this.bubbles.length < 15) {
+                    this.bubbles.push({
+                        x: Math.random() * V_WIDTH,
+                        y: this.y + Math.random() * 200,
+                        size: Math.random() * 8 + 4,
+                        vy: Math.random() * 0.8 + 0.3,
+                        life: 100
+                    });
+                }
+
+                // Actualizar burbujas
+                for (let i = this.bubbles.length - 1; i >= 0; i--) {
+                    const b = this.bubbles[i];
+                    b.y -= b.vy;
+                    b.life--;
+                    if (b.y < this.y - 10 || b.life <= 0) {
+                        if (Math.random() < 0.4) {
+                            createSparks(b.x, this.y, '#ff4d00', 3);
+                        }
+                        this.bubbles.splice(i, 1);
+                    }
+                }
+            }
+
+            draw(context, cameraY) {
+                const renderY = this.y - cameraY;
+                if (renderY > V_HEIGHT + 150) return;
+
+                context.save();
+                
+                // Efecto de neón de fuego súper brillante
+                context.shadowColor = '#ff4d00';
+                context.shadowBlur = 20;
+
+                // Capa de fondo de lava (Brillo oscuro interno)
+                context.fillStyle = '#ff7b00';
+                context.beginPath();
+                context.rect(0, renderY, V_WIDTH, V_HEIGHT);
+                context.fill();
+
+                // Capa superior con simulación de ondas líquidas sinuosas
+                context.fillStyle = '#d03c1b';
+                context.beginPath();
+                context.moveTo(0, renderY);
+                for (let x = 0; x <= V_WIDTH; x += 10) {
+                    let waveY = renderY + Math.sin(x * 0.02 + this.waveOffset) * 10;
+                    context.lineTo(x, waveY);
+                }
+                context.lineTo(V_WIDTH, V_HEIGHT);
+                context.lineTo(0, V_HEIGHT);
+                context.closePath();
+                context.fill();
+
+                // Delineado de lava ultra-caliente de color amarillo brillante
+                context.shadowBlur = 0; 
+                context.strokeStyle = '#ffe57f';
+                context.lineWidth = 4;
+                context.beginPath();
+                context.moveTo(0, renderY);
+                for (let x = 0; x <= V_WIDTH; x += 10) {
+                    let waveY = renderY + Math.sin(x * 0.02 + this.waveOffset) * 10;
+                    context.lineTo(x, waveY);
+                }
+                context.stroke();
+
+                // Dibujar burbujas de lava hirviendo
+                context.fillStyle = '#ff9f1c';
+                context.strokeStyle = '#ffe57f';
+                context.lineWidth = 1.5;
+                this.bubbles.forEach(b => {
+                    let bRenderY = b.y - cameraY;
+                    context.beginPath();
+                    context.arc(b.x, bRenderY, b.size, 0, Math.PI * 2);
+                    context.fill();
+                    context.stroke();
+                });
+
+                context.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.color = color;
+                this.size = Math.random() * 6 + 3;
+                this.vx = (Math.random() - 0.5) * 6;
+                this.vy = (Math.random() - 0.8) * 8; // Mayor fuerza vertical hacia arriba
+                this.life = 1.0;
+                this.decay = Math.random() * 0.03 + 0.02;
+                this.gravity = 0.15;
+            }
+
+            update() {
+                this.vy += this.gravity;
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+            }
+
+            draw(context, cameraY) {
+                const renderY = this.y - cameraY;
+                context.save();
+                context.globalAlpha = this.life;
+                context.fillStyle = this.color;
+                context.beginPath();
+                context.roundRect(this.x, renderY, this.size, this.size, 2);
+                context.fill();
+                context.restore();
+            }
+        }
+
+        // CONTROL DE EFECTOS ESPECIALES
+        function triggerScreenShake(duration, intensity) {
+            shakeTime = duration;
+            shakeIntensity = intensity;
+        }
+
+        function createSparks(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                particles.push(new Particle(x, y, color));
+            }
+        }
+
+        // Función utilitaria para fundido dinámico de colores de plataformas
+        function interpolateColor(color1, color2, factor) {
+            if (factor === 0) return color1;
+            if (factor === 1) return color2;
+            
+            const c1 = color1.match(/\w\w/g).map(x => parseInt(x, 16));
+            const c2 = color2.match(/\w\w/g).map(x => parseInt(x, 16));
+            
+            const r = Math.round(c1[0] + (c2[0] - c1[0]) * factor);
+            const g = Math.round(c1[1] + (c2[1] - c1[1]) * factor);
+            const b = Math.round(c1[2] + (c2[2] - c1[2]) * factor);
+            
+            return "#" + [r, g, b].map(x => {
+                const hex = x.toString(16);
+                return hex.length === 1 ? '0' + hex : hex;
+            }).join('');
+        }
+
+        // DETECCIÓN DE COLISIONES SÚPER AJUSTADA
+        function checkCollision(r1, r2) {
+            return (
+                r1.x < r2.x + r2.width &&
+                r1.x + r1.width > r2.x &&
+                r1.y < r2.y + r2.height &&
+                r1.y + r1.height > r2.y
+            );
+        }
+
+        // GENERACIÓN PROCEDURAL DE PLATAFORMAS (Espaciado de 145px ideal para saltos cómodos)
+        function generatePlatforms() {
+            while (platforms.length < 8) { // Mantenemos 8 plataformas simultáneas para un flujo perfecto
+                let highestY = V_HEIGHT - 60;
+                if (platforms.length > 0) {
+                    // Matemáticamente blindado: Busca el punto más alto real de cualquier plataforma
+                    highestY = Math.min(...platforms.map(p => p.y));
+                }
+                const nextY = highestY - 145;
+                
+                const newPlatform = new Platform(nextY, false);
+                platforms.push(newPlatform);
+
+                // Probabilidad de 45% de generar una estrella flotante sobre la plataforma
+                if (Math.random() < 0.45) {
+                    stars.push(new Star(newPlatform.y, newPlatform.x, newPlatform.width));
+                }
+            }
+        }
+
+        // REINICIAR PARÁMETROS DEL JUEGO
+        function initGame() {
+            score = 0;
+            starsCollectedInRun = 0;
+            currentLavaSpeed = BASE_LAVA_SPEED;
+            platforms = [];
+            particles = [];
+            stars = [];
+            jumpBufferCounter = 0;
+            
+            keys.left = false;
+            keys.right = false;
+
+            document.getElementById('game-score').textContent = score;
+            document.getElementById('game-stars').textContent = totalStars;
+
+            // Instanciar jugador
+            player = new Player();
+
+            // Plataforma estática inicial segura sobre la cual comienza parado el jugador
+            const startPlatform = new Platform(V_HEIGHT - 60, true, 250);
+            platforms.push(startPlatform);
+            
+            player.x = startPlatform.x + startPlatform.width / 2 - player.width / 2;
+            player.y = startPlatform.y - player.height;
+            player.currentPlatform = startPlatform;
+            player.isJumping = false;
+
+            // Generar la pila inicial de plataformas
+            generatePlatforms();
+
+            // Lava reseteada al fondo
+            lava = new Lava();
+            lava.y = V_HEIGHT + 150;
+
+            // Cámara centrada al fondo inicialmente
+            cameraY = 0;
+            targetCameraY = 0;
+        }
+
+        // SISTEMA DE CÁMARA SUAVE (Ajustado para mirar más arriba del mapa)
+        let cameraY = 0;
+        let targetCameraY = 0;
+
+        function updateCamera() {
+            // El jugador se encuadra más abajo para poder ver perfectamente las plataformas superiores
+            if (player.y < V_HEIGHT * 0.55) {
+                targetCameraY = player.y - V_HEIGHT * 0.55;
+            }
+            cameraY += (targetCameraY - cameraY) * 0.1;
+        }
+
+        // BUCLE DE ACTUALIZACIÓN DE LÓGICA PRINCIPAL (60 FPS)
+        function update(dt) {
+            if (gameState !== 'playing') return;
+
+            // Decrementar contador del buffer de salto anticipado
+            if (jumpBufferCounter > 0) {
+                jumpBufferCounter--;
+            }
+
+            // Actualizar entidades básicas
+            player.update();
+            lava.update();
+
+            // Incrementar paulatinamente velocidad de lava según la puntuación para mayor adrenalina
+            currentLavaSpeed = BASE_LAVA_SPEED + Math.min(score * 0.05, 1.8);
+
+            // Alerta visual de lava cerca
+            const distanceToLava = (lava.y - player.y);
+            const warningEl = document.getElementById('lava-warning');
+            if (distanceToLava < 250) {
+                warningEl.style.opacity = Math.max(0, 1 - (distanceToLava / 250));
+            } else {
+                warningEl.style.opacity = '0';
+            }
+
+            // Actualizar plataformas y manejar colisiones
+            for (let i = platforms.length - 1; i >= 0; i--) {
+                const plat = platforms[i];
+                plat.update();
+
+                // El jugador cae directamente si se derrite su plataforma actual
+                if (plat.isDestroyed) {
+                    if (player.currentPlatform === plat) {
+                        player.isJumping = true;
+                        player.currentPlatform = null;
+                        player.vy = 2; // Caída libre instantánea
+                    }
+                    platforms.splice(i, 1);
+                    continue;
+                }
+
+                // Detección de aterrizaje firme (solo si viene cayendo con velocidad positiva)
+                if (player.isJumping && player.vy > 0) {
+                    const nextFootY = player.y + player.height;
+                    const prevFootY = nextFootY - player.vy;
+
+                    if (
+                        player.x + player.width > plat.x + 4 &&
+                        player.x < plat.x + plat.width - 4 &&
+                        prevFootY <= plat.y + 2 &&
+                        nextFootY >= plat.y
+                    ) {
+                        // ¡Aterrizaje exitoso!
+                        player.isJumping = false;
+                        player.vy = 0;
+                        player.y = plat.y - player.height;
+                        player.currentPlatform = plat;
+                        player.faceExpression = 'happy';
+                        player.squishX = 1.3; // Efecto elástico amortiguador
+                        player.squishY = 0.7;
+                        playSound('land');
+
+                        // BUFFER DE SALTO ANTICIPADO: Si el jugador ya presionó saltar antes de caer, salta al instante
+                        if (jumpBufferCounter > 0) {
+                            player.jump();
+                        }
+
+                        // Registrar puntaje si es plataforma nueva
+                        if (!plat.hasPlayerLanded) {
+                            plat.hasPlayerLanded = true;
+                            if (!plat.isStatic) {
+                                score++;
+                                document.getElementById('game-score').textContent = score;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Mantener suministro de plataformas superiores
+            generatePlatforms();
+
+            // SOLUCIÓN AL BUG: Conservamos de forma segura las plataformas que aún no han sido tragadas por la lava
+            // Esto evita que las plataformas bajo el jugador desaparezcan instantáneamente en pleno salto.
+            platforms = platforms.filter(plat => plat.y < lava.y + 80);
+
+            // Actualizar partículas de chispas
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+
+            // Actualizar estrellas flotantes, eliminando las que sean tragadas por la lava
+            stars = stars.filter(star => star.y < lava.y + 80 && !star.isCollected);
+            for (let i = stars.length - 1; i >= 0; i--) {
+                const star = stars[i];
+                star.update();
+
+                // Colisión con estrella
+                if (!star.isCollected && checkCollision(player, star)) {
+                    star.isCollected = true;
+                    starsCollectedInRun++;
+                    totalStars++;
+                    localStorage.setItem('lavajump_stars', totalStars);
+                    document.getElementById('game-stars').textContent = totalStars;
+                    playSound('star');
+                    createSparks(star.x + star.width / 2, star.y + star.height / 2, '#fff200', 15);
+                    stars.splice(i, 1);
+                }
+            }
+
+            // Actualizar cámara
+            updateCamera();
+
+            // DETECTOR DE CONDICIONES DE DERROTA
+            // Perder si tocas la lava física, o si caes por debajo del borde visible de la cámara
+            if (player.y > cameraY + V_HEIGHT || player.y + player.height > lava.y) {
+                gameOver();
+            }
+        }
+
+        // RENDERING COMPLETO DE CANVAS (60 FPS)
+        function draw() {
+            ctx.clearRect(0, 0, V_WIDTH, V_HEIGHT);
+
+            ctx.save();
+            
+            if (shakeTime > 0) {
+                const dx = (Math.random() - 0.5) * shakeIntensity;
+                const dy = (Math.random() - 0.5) * shakeIntensity;
+                ctx.translate(dx, dy);
+                shakeTime--;
+            }
+
+            // 1. Dibujar decoración de fondo (Cenizas de volcán)
+            drawVolcanoAsh();
+
+            // 2. Dibujar plataformas volcánicas
+            platforms.forEach(plat => plat.draw(ctx, cameraY));
+
+            // 3. Dibujar estrellas doradas
+            stars.forEach(star => star.draw(ctx, cameraY));
+
+            // 4. Dibujar partículas de fuego
+            particles.forEach(p => p.draw(ctx, cameraY));
+
+            // 5. Dibujar jugador
+            if (player) {
+                player.draw(ctx, player.x, player.y - cameraY);
+            }
+
+            // 6. Dibujar lava animada frontal
+            if (lava) {
+                lava.draw(ctx, cameraY);
+            }
+
+            ctx.restore();
+        }
+
+        // Generador estético de ceniza flotante de volcán
+        let ashParticles = [];
+        for (let i = 0; i < 20; i++) {
+            ashParticles.push({
+                x: Math.random() * V_WIDTH,
+                y: Math.random() * V_HEIGHT,
+                size: Math.random() * 2 + 1,
+                speedX: Math.random() * 0.5 - 0.25,
+                speedY: Math.random() * 0.4 + 0.2
+            });
+        }
+
+        function drawVolcanoAsh() {
+            ctx.fillStyle = 'rgba(255, 100, 50, 0.15)';
+            ashParticles.forEach(ash => {
+                ash.y -= ash.speedY;
+                ash.x += ash.speedX;
+
+                if (ash.y < 0) {
+                    ash.y = V_HEIGHT;
+                    ash.x = Math.random() * V_WIDTH;
+                }
+
+                ctx.beginPath();
+                ctx.arc(ash.x, ash.y, ash.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        // BUCLE PRINCIPAL DE JUEGO
+        function tick(timestamp) {
+            let dt = timestamp - lastTime;
+            lastTime = timestamp;
+
+            if (dt > 100) dt = 16;
+
+            update(dt);
+            draw();
+
+            if (gameState === 'playing') {
+                gameLoopId = requestAnimationFrame(tick);
+            }
+        }
+
+        // DISPARADOR DE FIN DEL JUEGO
+        function gameOver() {
+            gameState = 'gameover';
+            cancelAnimationFrame(gameLoopId);
+            playSound('gameover');
+
+            player.faceExpression = 'dizzy';
+            player.squishX = 1.4;
+            player.squishY = 0.6;
+            
+            triggerScreenShake(20, 10);
+            draw();
+
+            let isNewRecord = false;
+            if (score > highscore) {
+                highscore = score;
+                localStorage.setItem('lavajump_highscore', highscore);
+                isNewRecord = true;
+            }
+
+            document.getElementById('gameover-score').textContent = score;
+            document.getElementById('gameover-highscore').textContent = highscore;
+            document.getElementById('gameover-stars-gained').textContent = `+${starsCollectedInRun}`;
+            document.getElementById('gameover-stars-total').textContent = totalStars;
+
+            const quotes = [
+                "¡Casi tocas las nubes volcánicas!",
+                "¡Toma un respiro y vuelve a intentarlo!",
+                "La lava estaba muy hambrienta hoy... 🔥",
+                "¡Tus saltos son geniales, más rápido la próxima!",
+                "¡Cuidado con la piedra volcánica floja!"
+            ];
+            const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
+            document.getElementById('gameover-motivational').textContent = randomQuote;
+
+            const recordBadge = document.getElementById('gameover-new-record');
+            if (isNewRecord) {
+                recordBadge.classList.remove('hidden');
+            } else {
+                recordBadge.classList.add('hidden');
+            }
+
+            setTimeout(() => {
+                document.getElementById('screen-game').classList.add('hidden');
+                document.getElementById('screen-gameover').classList.remove('hidden');
+            }, 600);
+        }
+
+        // RENDERIZADO DEL PERSONAJE DEL MENÚ
+        function drawMenuCharacter() {
+            const menuCanvas = document.getElementById('menu-char-canvas');
+            const menuCtx = menuCanvas.getContext('2d');
+            menuCtx.clearRect(0, 0, menuCanvas.width, menuCanvas.height);
+            
+            const tempPlayer = new Player();
+            tempPlayer.width = 50;
+            tempPlayer.height = 50;
+            tempPlayer.faceExpression = 'happy';
+            
+            tempPlayer.draw(menuCtx, 25, 25);
+        }
+
+        // SISTEMA DE TIENDA DE SKINS DINÁMICA
+        function renderShop() {
+            const shopContainer = document.getElementById('shop-skins-list');
+            shopContainer.innerHTML = ''; 
+
+            Object.keys(SKINS_DATA).forEach(id => {
+                const skin = SKINS_DATA[id];
+                const isUnlocked = unlockedSkins.includes(id);
+                const isSelected = currentSkinId === id;
+
+                const card = document.createElement('div');
+                card.className = `p-4 rounded-2xl flex items-center justify-between border-2 transition-all ${
+                    isSelected 
+                    ? 'bg-purple-950/60 border-yellow-400 shadow-lg shadow-yellow-500/10' 
+                    : 'bg-[#211128] border-purple-900/40 hover:border-purple-800'
+                }`;
+
+                const previewId = `preview-${id}`;
+                
+                card.innerHTML = `
+                    <div class="flex items-center gap-4">
+                        <div class="w-16 h-16 bg-[#120716] rounded-xl flex items-center justify-center border border-purple-800/40 shadow-inner">
+                            <canvas id="${previewId}" width="60" height="60"></canvas>
+                        </div>
+                        <div class="text-left">
+                            <h4 class="font-bold text-white text-base">${skin.name}</h4>
+                            <p class="text-xs text-purple-300">${isUnlocked ? '🔓 Desbloqueado' : `⭐ Costo: ${skin.cost} estrellas`}</p>
+                        </div>
+                    </div>
+                    <div class="flex-shrink-0">
+                        ${
+                            isSelected 
+                            ? `<span class="bg-yellow-500 text-black px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider block">Activo</span>`
+                            : isUnlocked
+                            ? `<button onclick="selectSkin('${id}')" class="arcade-font bg-purple-700 hover:bg-purple-600 text-white px-3 py-2 rounded-lg text-xs border-b-2 border-purple-950">Usar</button>`
+                            : `<button onclick="buySkin('${id}', ${skin.cost})" class="arcade-font bg-yellow-500 hover:bg-yellow-400 text-black px-3 py-2 rounded-lg text-xs font-bold border-b-2 border-yellow-700">Comprar</button>`
+                        }
+                    </div>
+                `;
+
+                shopContainer.appendChild(card);
+
+                setTimeout(() => {
+                    const c = document.getElementById(previewId);
+                    if (c) {
+                        const previewCtx = c.getContext('2d');
+                        previewCtx.clearRect(0, 0, 60, 60);
+                        
+                        const prevActive = currentSkinId;
+                        currentSkinId = id;
+                        
+                        const miniPlayer = new Player();
+                        miniPlayer.width = 32;
+                        miniPlayer.height = 32;
+                        miniPlayer.draw(previewCtx, 14, 14);
+                        
+                        currentSkinId = prevActive; // Restaurar
+                    }
+                }, 20);
+            });
+
+            document.getElementById('shop-stars-count').textContent = totalStars;
+        }
+
+        window.selectSkin = function(id) {
+            currentSkinId = id;
+            localStorage.setItem('lavajump_currentskin', id);
+            
+            renderShop();
+            drawMenuCharacter();
+            document.getElementById('menu-char-name').textContent = `${SKINS_DATA[id].name} ${id === 'copito' ? '(Original)' : ''}`;
+            playSound('land');
+        };
+
+        window.buySkin = function(id, cost) {
+            if (totalStars >= cost) {
+                totalStars -= cost;
+                unlockedSkins.push(id);
+                
+                localStorage.setItem('lavajump_stars', totalStars);
+                localStorage.setItem('lavajump_unlocked', JSON.stringify(unlockedSkins));
+                
+                selectSkin(id);
+                playSound('star');
+            } else {
+                triggerCustomPopupError();
+            }
+        };
+
+        function triggerCustomPopupError() {
+            const starCounter = document.getElementById('shop-stars-count').parentElement;
+            starCounter.classList.add('animate-bounce', 'border-red-600');
+            setTimeout(() => {
+                starCounter.classList.remove('animate-bounce', 'border-red-600');
+            }, 800);
+            playSound('melt_warning');
+        }
+
+        // ESCALADO DINÁMICO COMPATIBLE
+        function resizeCanvas() {
+            const containerWidth = canvas.parentElement.clientWidth;
+            const containerHeight = canvas.parentElement.clientHeight;
+
+            canvas.width = V_WIDTH;
+            canvas.height = V_HEIGHT;
+
+            scale = Math.min(containerWidth / V_WIDTH, containerHeight / V_HEIGHT);
+            draw();
+        }
+
+        window.addEventListener('resize', resizeCanvas);
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            resizeCanvas();
+            
+            document.getElementById('menu-highscore').textContent = `${highscore} pisos`;
+            document.getElementById('menu-stars').textContent = totalStars;
+            document.getElementById('menu-char-name').textContent = `${SKINS_DATA[currentSkinId].name} ${currentSkinId === 'copito' ? '(Original)' : ''}`;
+            drawMenuCharacter();
+
+            // BOTÓN JUGAR
+            document.getElementById('btn-play').addEventListener('click', () => {
+                initAudio();
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-game').classList.remove('hidden');
+                
+                initGame();
+                gameState = 'playing';
+                lastTime = performance.now();
+                gameLoopId = requestAnimationFrame(tick);
+            });
+
+            // BOTÓN TIENDA (DESDE EL MENÚ)
+            document.getElementById('btn-shop').addEventListener('click', () => {
+                initAudio();
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-shop').classList.remove('hidden');
+                renderShop();
+            });
+
+            // BOTÓN CERRAR TIENDA
+            document.getElementById('btn-shop-close').addEventListener('click', () => {
+                document.getElementById('screen-shop').classList.add('hidden');
+                document.getElementById('screen-menu').classList.remove('hidden');
+                document.getElementById('menu-stars').textContent = totalStars;
+                drawMenuCharacter();
+            });
+
+            // BOTÓN CÓMO JUGAR (INSTRUCCIONES)
+            document.getElementById('btn-howto').addEventListener('click', () => {
+                initAudio();
+                document.getElementById('screen-menu').classList.add('hidden');
+                document.getElementById('screen-howto').classList.remove('hidden');
+            });
+
+            // BOTÓN CERRAR INSTRUCCIONES
+            document.getElementById('btn-howto-close').addEventListener('click', () => {
+                document.getElementById('screen-howto').classList.add('hidden');
+                document.getElementById('screen-menu').classList.remove('hidden');
+            });
+
+            // BOTÓN REINTENTAR (DEFEAT)
+            document.getElementById('btn-restart').addEventListener('click', () => {
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('screen-game').classList.remove('hidden');
+                
+                initGame();
+                gameState = 'playing';
+                lastTime = performance.now();
+                gameLoopId = requestAnimationFrame(tick);
+            });
+
+            // BOTÓN TIENDA DESDE GAME OVER
+            document.getElementById('btn-go-shop').addEventListener('click', () => {
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('screen-shop').classList.remove('hidden');
+                renderShop();
+            });
+
+            // BOTÓN IR AL MENÚ DESDE GAME OVER
+            document.getElementById('btn-go-menu').addEventListener('click', () => {
+                document.getElementById('screen-gameover').classList.add('hidden');
+                document.getElementById('screen-menu').classList.remove('hidden');
+                document.getElementById('menu-highscore').textContent = `${highscore} pisos`;
+                document.getElementById('menu-stars').textContent = totalStars;
+                drawMenuCharacter();
+            });
+
+            // BOTÓN PAUSA
+            document.getElementById('btn-pause').addEventListener('click', () => {
+                if (gameState === 'playing') {
+                    gameState = 'paused';
+                    document.getElementById('popup-pause').classList.remove('hidden');
+                }
+            });
+
+            // BOTÓN REANUDAR (DENTRO DE PAUSA)
+            document.getElementById('btn-resume').addEventListener('click', () => {
+                document.getElementById('popup-pause').classList.add('hidden');
+                gameState = 'playing';
+                lastTime = performance.now();
+                gameLoopId = requestAnimationFrame(tick);
+            });
+
+            // BOTÓN MENÚ PRINCIPAL DESDE PAUSA
+            document.getElementById('btn-pause-menu').addEventListener('click', () => {
+                document.getElementById('popup-pause').classList.add('hidden');
+                document.getElementById('screen-game').classList.add('hidden');
+                document.getElementById('screen-menu').classList.remove('hidden');
+                
+                gameState = 'menu';
+                cancelAnimationFrame(gameLoopId);
+                
+                document.getElementById('menu-highscore').textContent = `${highscore} pisos`;
+                document.getElementById('menu-stars').textContent = totalStars;
+                drawMenuCharacter();
+            });
+
+            // Función unificada para registrar intenciones de salto
+            const triggerJumpAction = () => {
+                if (gameState === 'playing') {
+                    player.jump();
+                    // Si el jugador está en el aire, guardar su intención en el Buffer de salto
+                    if (player.isJumping) {
+                        jumpBufferCounter = 8; // 8 fotogramas de vigencia para el salto amortiguado
+                    }
+                }
+            };
+
+            // --- EVENTOS DE ENTRADA (TECLADO PARA PC) ---
+            window.addEventListener('keydown', (e) => {
+                if (gameState !== 'playing') return;
+
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    keys.left = true;
+                }
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    keys.right = true;
+                }
+                if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                    e.preventDefault(); 
+                    triggerJumpAction();
+                }
+            });
+
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'ArrowLeft' || e.code === 'KeyA') {
+                    keys.left = false;
+                }
+                if (e.code === 'ArrowRight' || e.code === 'KeyD') {
+                    keys.right = false;
+                }
+            });
+
+            // --- EVENTOS TÁCTILES / RATÓN (MANDO VIRTUAL MÓVIL) ---
+            const btnLeft = document.getElementById('btn-left');
+            const btnRight = document.getElementById('btn-right');
+            const btnJump = document.getElementById('btn-jump');
+
+            const setLeft = (val) => { keys.left = val; };
+            const setRight = (val) => { keys.right = val; };
+
+            // Control Izquierda
+            btnLeft.addEventListener('touchstart', (e) => { e.preventDefault(); setLeft(true); });
+            btnLeft.addEventListener('touchend', (e) => { e.preventDefault(); setLeft(false); });
+            btnLeft.addEventListener('mousedown', (e) => { e.preventDefault(); setLeft(true); });
+            btnLeft.addEventListener('mouseup', (e) => { e.preventDefault(); setLeft(false); });
+            btnLeft.addEventListener('mouseleave', (e) => { e.preventDefault(); setLeft(false); });
+
+            // Control Derecha
+            btnRight.addEventListener('touchstart', (e) => { e.preventDefault(); setRight(true); });
+            btnRight.addEventListener('touchend', (e) => { e.preventDefault(); setRight(false); });
+            btnRight.addEventListener('mousedown', (e) => { e.preventDefault(); setRight(true); });
+            btnRight.addEventListener('mouseup', (e) => { e.preventDefault(); setRight(false); });
+            btnRight.addEventListener('mouseleave', (e) => { e.preventDefault(); setRight(false); });
+
+            // Control de Salto
+            btnJump.addEventListener('touchstart', (e) => { e.preventDefault(); triggerJumpAction(); });
+            btnJump.addEventListener('mousedown', (e) => { e.preventDefault(); triggerJumpAction(); });
+        });
+    </script>
+</body>
+</html>
