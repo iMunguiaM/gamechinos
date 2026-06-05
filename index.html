@@ -492,7 +492,7 @@
                 const horizontalSpeed = 5.8; // Aumentado ligeramente para mayor alcance lateral
                 if (keys.left) {
                     this.vx = -horizontalSpeed;
-                    this.squishX = 0.85; // Aplastamiento lateral al correr
+                    this.squishX = 0.85; // Para aplastamiento lateral al correr
                 } else if (keys.right) {
                     this.vx = horizontalSpeed;
                     this.squishX = 0.85;
@@ -530,11 +530,7 @@
                         this.faceExpression = 'falling';
                     }
 
-                    // Evitar salirse de la pantalla verticalmente por arriba
-                    if (this.y < 50) {
-                        this.y = 50;
-                        this.vy = 0;
-                    }
+                    // NOTA: Se eliminó el bloqueo absolute en "this.y < 50" para permitir el ascenso infinito vertical de manera correcta
                 } else if (this.currentPlatform) {
                     // Si está en una plataforma, se mueve en base a la velocidad de la misma
                     this.x += this.currentPlatform.speed * this.currentPlatform.direction;
